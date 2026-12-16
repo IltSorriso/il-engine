@@ -8,6 +8,7 @@
 export PATH := $(HOME)/.elan/bin:$(PATH)
 
 BEND ?= bend
+export BEND
 
 .DEFAULT_GOAL := tudo
 .PHONY: help testar provar verificar mutantes bench nativo web tudo limpar
@@ -35,8 +36,8 @@ verificar: provar ## provas + kernel provado em Lean
 mutantes: ## quebra a implementação de propósito: toda lei tem de matar
 	@tools/mutantes.sh
 
-bench: ## mede nativo e WebView e grava docs/DESEMPENHO.md
-	@tools/bench/medir.sh
+bench: ## mede nativo e WebView (Xvfb, Firefox e o módulo web)
+	@python3 tools/bench/medir.py
 
 nativo: ## compila a janela nativa em out/nativo/il-engine
 	@mkdir -p out/nativo
