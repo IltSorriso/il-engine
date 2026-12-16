@@ -58,6 +58,18 @@ def primeiraCor(d: D.Descricao) -> U32:
         case D.Retangulo{x, y, l, a, cor}:
           cor
 
+def testePinturas() -> IO(Unit):
+  do IO<Unit>:
+    +s : M.Mundo = M.iniciar(100n)
+    +ps : List<&2, M.Pintura> = M.pinturas(s)
+    +d : D.Descricao = D.descreverDePinturas(ps, 100n, 0, True{})
+    C.confereNat("descrição direta de pinturas: total", totalDe(d), 100n)
+    C.confereNat("descrição direta de pinturas: retângulos", nRetangulos(d),
+      100n)
+    C.confereU32("descrição direta de pinturas: primeiro x", primeiraX(d), 192)
+    C.confereU32("descrição direta de pinturas: foco branco",
+      primeiraCor(d), 16777215)
+
 def main() -> IO(Unit):
   do IO<Unit>:
     +s : M.Mundo = M.iniciar(100n)
@@ -85,3 +97,4 @@ def main() -> IO(Unit):
     +s4 : M.Mundo = M.passo(s, [Key{27, True{}}])
     +d4 : D.Descricao = D.descrever(s4)
     C.confereBool("a descrição carrega o sinal de vida", ativoDe(d4), False{})
+    testePinturas()

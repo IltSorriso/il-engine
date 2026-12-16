@@ -35,8 +35,13 @@ def retangulos(ps: List<&2, M.Pintura>) -> List<&2, Retangulo>:
     case Con{p, t}:
       Retangulo.dePintura(p) <> retangulos(t)
 
+def descreverDePinturas(
+  ps: List<&2, M.Pintura>, +total: Nat, +foco: U32, +ativo: Bool
+) -> Descricao:
+  Descricao{M.LARGURA_PX(), M.ALTURA_PX(), M.COR_FUNDO(), retangulos(ps),
+    total, foco, ativo}
+
 def descrever(m: M.Mundo) -> Descricao:
   M.Mundo{+bolhas, +foco, ativo} = m
   +ps = M.pinturasLista(foco, bolhas)
-  Descricao{M.LARGURA_PX(), M.ALTURA_PX(), M.COR_FUNDO(), retangulos(ps),
-    M.tam(bolhas), foco, ativo}
+  descreverDePinturas(ps, M.tam(bolhas), foco, ativo)

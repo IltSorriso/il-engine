@@ -40,15 +40,31 @@ def testeDourada() -> IO(Unit):
     # Imagem dourada: mundo de 100 bolhas, foco 0, células de 32 px. A
     # referência visual é docs/imagens/nativo.png.
     +s : M.Mundo = M.iniciar(100n)
-    +img : Image = I.imagem(s)
-    C.confereNat("imagem dourada: nós", I.nos(img), 561n)
-    C.confereU32("imagem dourada: assinatura", assinatura(img, 2166136261),
-      2460906087)
+    +fina : Image = I.imagemFina(s)
+    +grossa : Image = I.imagemGrossa(s)
+    C.confereNat("imagem dourada fina: nós", I.nos(fina), 561n)
+    C.confereU32("imagem dourada fina: assinatura",
+      assinatura(fina, 2166136261), 2460906087)
+    C.confereNat("imagem dourada grossa: nós", I.nos(grossa), 561n)
+    C.confereU32("imagem dourada grossa: assinatura",
+      assinatura(grossa, 2166136261), 2460906087)
+    +ps : List<&2, M.Pintura> = M.pinturas(s)
+    +genFina : Image = I.imagemFinaDePinturas(ps)
+    +genGrossa : Image = I.imagemGrossaDePinturas(ps)
+    C.confereU32("imagem fina por pinturas: assinatura",
+      assinatura(genFina, 2166136261), 2460906087)
+    C.confereU32("imagem grossa por pinturas: assinatura",
+      assinatura(genGrossa, 2166136261), 2460906087)
 
 def testeVazia() -> IO(Unit):
   do IO<Unit>:
-    +img : Image = I.imagem(M.Mundo{Nil{}, 0, True{}})
-    C.confereBool("mundo vazio cabe num único Pix", ehPix(img), True{})
+    +vazio : M.Mundo = M.Mundo{Nil{}, 0, True{}}
+    C.confereBool("mundo vazio cabe num único Pix (fina)",
+      ehPix(I.imagemFina(vazio)), True{})
+    C.confereBool("mundo vazio cabe num único Pix (grossa)",
+      ehPix(I.imagemGrossa(vazio)), True{})
+    C.confereBool("lista vazia de pinturas cabe num único Pix",
+      ehPix(I.imagemGrossaDePinturas(Nil{})), True{})
 
 def testeCores() -> IO(Unit):
   do IO<Unit>:
@@ -62,6 +78,10 @@ def testeCores() -> IO(Unit):
       temCor(focada, M.COR_FOCO()), True{})
     C.confereBool("a cor original some quando a bolha é focada",
       temCor(focada, 1193046), False{})
+    C.confereBool("a imagem grossa mantém a cor original",
+      temCor(I.imagemGrossa(um(1)), 1193046), True{})
+    C.confereBool("a imagem grossa mantém o foco",
+      temCor(I.imagemGrossa(um(0)), M.COR_FOCO()), True{})
 
 def main() -> IO(Unit):
   do IO<Unit>:

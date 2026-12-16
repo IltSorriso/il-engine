@@ -638,12 +638,16 @@ function $___nucleo_descricao_retangulos(_ps_0) {
   }
 }
 
+function $___nucleo_descricao_descreverDePinturas(_ps_0, _total_0, _foco_0, _ativo_0) {
+  return {$: "Descricao", "largura": $$___nucleo_mundo_LARGURA_PX(), "altura": $$___nucleo_mundo_ALTURA_PX(), "fundo": $$___nucleo_mundo_COR_FUNDO(), "retangulos": $$___nucleo_descricao_retangulos(_ps_0), "total": _total_0, "foco": _foco_0, "ativo": _ativo_0};
+}
+
 function $___nucleo_descricao_descrever(_m_0) {
   const _bolhas_0 = _m_0["bolhas"];
   const _foco_0 = _m_0["foco"];
   const _ativo_0 = _m_0["ativo"];
   const _ps_0 = $$___nucleo_mundo_pinturasLista(_foco_0, _bolhas_0);
-  return {$: "Descricao", "largura": $$___nucleo_mundo_LARGURA_PX(), "altura": $$___nucleo_mundo_ALTURA_PX(), "fundo": $$___nucleo_mundo_COR_FUNDO(), "retangulos": $$___nucleo_descricao_retangulos(_ps_0), "total": $$___nucleo_mundo_tam(_bolhas_0), "foco": _foco_0, "ativo": _ativo_0};
+  return $___nucleo_descricao_descreverDePinturas(_ps_0, $$___nucleo_mundo_tam(_bolhas_0), _foco_0, _ativo_0);
 }
 
 function $iniciar() {
@@ -739,6 +743,7 @@ const $$___nucleo_mundo_COR_FUNDO = $___nucleo_mundo_COR_FUNDO;export default {
   "../nucleo/mundo:pinturas": run_lib((a0) => run_loop($___nucleo_mundo_pinturas(a0)), 1),
   "../nucleo/descricao:Retangulo.dePintura": run_lib((a0) => run_loop($___nucleo_descricao_Retangulo_dePintura(a0)), 1),
   "../nucleo/descricao:retangulos": run_lib((a0) => run_loop($___nucleo_descricao_retangulos(a0)), 1),
+  "../nucleo/descricao:descreverDePinturas": run_lib((a0,a1,a2,a3) => run_loop($___nucleo_descricao_descreverDePinturas(a0,nat_in(a1),a2,a3)), 4),
   "../nucleo/descricao:descrever": run_lib((a0) => run_loop($___nucleo_descricao_descrever(a0)), 1),
   "iniciar": run_lib(() => run_loop($iniciar()), 0),
   "teclar": run_lib((a0,a1,a2) => run_loop($teclar(a0,a1,a2)), 3),

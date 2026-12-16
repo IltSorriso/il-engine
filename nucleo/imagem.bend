@@ -10,6 +10,13 @@ import ./mundo.bend as M
 # borda de bolha corta o seu interior.
 #
 # A mesma lista de Pinturas alimenta o alvo WebView (nucleo/descricao.bend).
+#
+# Há dois modos de paralelismo, com a MESMA imagem de saída:
+#   imagemFina   — paraleliza os quatro quadrantes em todo nó Qua;
+#   imagemGrossa — paraleliza só os quatro quadrantes da raiz.
+# A granularidade grossa foi medida com menos CPU por quadro no mundo de teste.
+# O modo padrão de `imagem` continua sendo o fino até a medição do cenário
+# maior do projeto do jogo decidir. Ver CHANGES.md e docs/DESEMPENHO.md.
 # ===========================================================================
 
 def Pintura.segura(
@@ -87,9 +94,56 @@ def desenhar(
             desenhar(e, plano(ps, x1, y1, h), x1, y1, ps)
           Qua{tl, tr, bl, br}
 
-def imagem(m: M.Mundo) -> Image:
-  +ps = M.pinturas(m)
+def desenharGrosso(
+  +d: Nat, planoFeito: Bool, +x0: U32, +y0: U32,
+  +ps: List<&2, M.Pintura>
+) -> Image:
+  # A mesma descida da quadtree, mas sem chamadas paralelas nos filhos.
+  match d:
+    case 0n:
+      Pix{corEm(ps, x0, y0, M.COR_FUNDO())}
+    case 1n+e:
+      match planoFeito:
+        case True{}:
+          Pix{corEm(ps, x0, y0, M.COR_FUNDO())}
+        case False{}:
+          +h = U32.shln(1, e)
+          +x1 = U32.add(x0, h)
+          +y1 = U32.add(y0, h)
+          +tl = desenharGrosso(e, plano(ps, x0, y0, h), x0, y0, ps)
+          +tr = desenharGrosso(e, plano(ps, x1, y0, h), x1, y0, ps)
+          +bl = desenharGrosso(e, plano(ps, x0, y1, h), x0, y1, ps)
+          +br = desenharGrosso(e, plano(ps, x1, y1, h), x1, y1, ps)
+          Qua{tl, tr, bl, br}
+
+def raizGrossa(planoFeito: Bool, +ps: List<&2, M.Pintura>) -> Image:
+  match planoFeito:
+    case True{}:
+      Pix{corEm(ps, 0, 0, M.COR_FUNDO())}
+    case False{}:
+      +h = U32.shrn(M.LARGURA_CEL(), 1n)
+      +x1 = U32.add(0, h)
+      +y1 = U32.add(0, h)
+      tl tr bl br = desenharGrosso(4n, plano(ps, 0, 0, h), 0, 0, ps)
+        desenharGrosso(4n, plano(ps, x1, 0, h), x1, 0, ps)
+        desenharGrosso(4n, plano(ps, 0, y1, h), 0, y1, ps)
+        desenharGrosso(4n, plano(ps, x1, y1, h), x1, y1, ps)
+      Qua{tl, tr, bl, br}
+
+def imagemFinaDePinturas(+ps: List<&2, M.Pintura>) -> Image:
   desenhar(5n, plano(ps, 0, 0, M.LARGURA_CEL()), 0, 0, ps)
+
+def imagemGrossaDePinturas(+ps: List<&2, M.Pintura>) -> Image:
+  raizGrossa(plano(ps, 0, 0, M.LARGURA_CEL()), ps)
+
+def imagemFina(m: M.Mundo) -> Image:
+  imagemFinaDePinturas(M.pinturas(m))
+
+def imagemGrossa(m: M.Mundo) -> Image:
+  imagemGrossaDePinturas(M.pinturas(m))
+
+def imagem(m: M.Mundo) -> Image:
+  imagemFina(m)
 
 def nos(img: Image) -> Nat:
   match img:
