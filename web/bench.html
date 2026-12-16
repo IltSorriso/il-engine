@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il Engine — medidor WebView</title>
+<style>
+  body {
+    margin: 0;
+    padding: 24px;
+    background: #071018;
+    color: #cdd8e3;
+    font-family: ui-monospace, monospace;
+  }
+  h1 { color: #ffd25e; font-size: 18px; letter-spacing: 0.12em; }
+  canvas { width: 512px; height: 384px; border: 1px solid #1d2a36; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>IL ENGINE · MEDIDOR WEBVIEW</h1>
+<canvas id="c"></canvas>
+<pre id="saida">medindo…</pre>
+<script type="module">
+  import Engine from "./engine.js";
+
+  const N_PASSO = 1000;
+  const N_DESC = 1000;
+  const N_PINTURA = 500;
+  const N_QUADRO = 300;
+  const AQUECIMENTO = 50;
+
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const cores = new Map();
+
+  function corCss(cor) {
+    let s = cores.get(cor);
+    if (s === undefined) {
+      s = "#" + (cor & 0xffffff).toString(16).padStart(6, "0");
+      cores.set(cor, s);
+    }
+    return s;
+  }
+
+  function pintar(d) {
+    ctx.fillStyle = corCss(d.fundo);
+    ctx.fillRect(0, 0, d.largura, d.altura);
+    for (let r = d.retangulos; r.$ === "Con"; r = r.tail) {
+      const t = r.head;
+      ctx.fillStyle = corCss(t.cor);
+      ctx.fillRect(t.x, t.y, t.l, t.a);
+    }
+  }
+
+  function quatroTeclas(s) {
+    s = Engine.teclar(s, 63235, true);
+    s = Engine.teclar(s, 63234, true);
+    s = Engine.teclar(s, 63233, true);
+    s = Engine.teclar(s, 63232, true);
+    return s;
+  }
+
+  function medir(f) {
+    const t0 = performance.now();
+    const r = f();
+    return [performance.now() - t0, r];
+  }
+
+  async function run() {
+    const d0 = Engine.descrever(Engine.iniciar());
+    canvas.width = d0.largura;
+    canvas.height = d0.altura;
+
+    // Aquecimento do JIT do navegador.
+    let quente = Engine.iniciar();
+    for (let i = 0; i < AQUECIMENTO; i += 1) {
+      quente = quatroTeclas(quente);
+      const dq = Engine.descrever(quente);
+      pintar(dq);
+    }
+    ctx.getImageData(0, 0, 1, 1);
+
+    const [passoMs, passoFim] = medir(() => {
+      let s = Engine.iniciar();
+      for (let i = 0; i < N_PASSO; i += 1) s = quatroTeclas(s);
+      return s;
+    });
+
+    let somaDesc = 0;
+    const [descMs, descFim] = medir(() => {
+      let d = d0;
+      for (let i = 0; i < N_DESC; i += 1) {
+        d = Engine.descrever(passoFim);
+        somaDesc += d.total;
+      }
+      return d;
+    });
+
+    ctx.getImageData(0, 0, 1, 1);
+    const [pinturaMs, pinturaFim] = medir(() => {
+      for (let i = 0; i < N_PINTURA; i += 1) pintar(descFim);
+      return null;
+    });
+    ctx.getImageData(0, 0, 1, 1);
+
+    let somaQuadro = 0;
+    const [quadroMs, quadroFim] = medir(() => {
+      let s = Engine.iniciar();
+      for (let i = 0; i < N_QUADRO; i += 1) {
+        s = quatroTeclas(s);
+        const d = Engine.descrever(s);
+        pintar(d);
+        somaQuadro += d.total;
+      }
+      return s;
+    });
+    ctx.getImageData(0, 0, 1, 1);
+
+    let memoria = null;
+    if (performance.memory) {
+      memoria = {
+        fonte: "performance.memory",
+        usado: performance.memory.usedJSHeapSize,
+        total: performance.memory.totalJSHeapSize,
+      };
+    } else if (performance.measureUserAgentSpecificMemory) {
+      try {
+        const m = await performance.measureUserAgentSpecificMemory();
+        memoria = { fonte: "measureUserAgentSpecificMemory", bytes: m.bytes };
+      } catch (e) {
+        memoria = { fonte: "indisponivel", erro: String(e) };
+      }
+    }
+
+    let comandos = 0;
+    for (let r = descFim.retangulos; r.$ === "Con"; r = r.tail) comandos += 1;
+
+    const r = {
+      alvo: "WebView/browser",
+      navegador: navigator.userAgent,
+      isolado: globalThis.crossOriginIsolated === true,
+      passo_n: N_PASSO,
+      passo_ms_por_quadro: passoMs / N_PASSO,
+      descricao_n: N_DESC,
+      descricao_ms_por_quadro: descMs / N_DESC,
+      pintura_n: N_PINTURA,
+      pintura_ms_por_quadro: pinturaMs / N_PINTURA,
+      quadro_n: N_QUADRO,
+      quadro_ms: quadroMs / N_QUADRO,
+      comandos_canvas: comandos,
+      total_passos: passoFim.total,
+      soma_descricoes: somaDesc,
+      soma_quadros: somaQuadro,
+      memoria_js: memoria,
+    };
+
+    document.getElementById("saida").textContent = JSON.stringify(r, null, 2);
+    try {
+      await fetch("/__resultado", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(r),
+      });
+    } catch (e) {
+      // O arquivo também pode ser aberto só para leitura.
+    }
+  }
+
+  run().catch(async (e) => {
+    const erro = { erro: String(e), pilha: e && e.stack ? e.stack : null };
+    document.getElementById("saida").textContent = JSON.stringify(erro, null, 2);
+    try {
+      await fetch("/__resultado", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(erro),
+      });
+    } catch (_) {}
+  });
+</script>
+</body>
+</html>

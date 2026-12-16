@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il Engine — 100 bolhas</title>
+<style>
+  :root {
+    --fundo: #071018;
+    --painel: #0e141b;
+    --borda: #1d2a36;
+    --texto: #cdd8e3;
+    --apagado: #728498;
+    --ouro: #ffd25e;
+    --ciano: #59e3ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    background: radial-gradient(1100px 700px at 50% -10%, #122334 0%, var(--fundo) 62%);
+    color: var(--texto);
+    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 22px 14px 34px;
+  }
+  header { text-align: center; }
+  h1 {
+    font-size: clamp(24px, 4vw, 38px);
+    letter-spacing: 0.28em;
+    color: var(--ouro);
+    text-shadow: 0 0 22px rgba(255, 210, 94, 0.28);
+    font-weight: 600;
+  }
+  .sub {
+    color: var(--apagado);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    margin-top: 7px;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(1024px, 100%);
+  }
+  .moldura {
+    background: var(--painel);
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    background: var(--painel);
+    image-rendering: pixelated;
+    touch-action: none;
+  }
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    color: var(--apagado);
+    font-size: 13px;
+  }
+  .hud b { color: var(--texto); font-weight: 500; }
+  #estado { color: var(--ciano); }
+  #estado.fim { color: var(--ouro); }
+  .teclas {
+    color: var(--apagado);
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .teclas kbd {
+    color: var(--texto);
+    border: 1px solid var(--borda);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font: inherit;
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .pad {
+    display: none;
+    grid-template-columns: repeat(4, minmax(46px, 1fr));
+    gap: 8px;
+  }
+  .pad button {
+    background: var(--painel);
+    color: var(--texto);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    height: 46px;
+    font: inherit;
+    font-size: 17px;
+  }
+  .pad button:active { background: #1b2d3e; }
+  @media (hover: none) { .pad { display: grid; } }
+  footer { color: #4e6073; font-size: 11px; text-align: center; line-height: 1.6; }
+  #aviso {
+    display: none;
+    color: var(--ouro);
+    border: 1px solid #4d3d18;
+    background: rgba(255, 210, 94, 0.06);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+  }
+  #aviso.visivel { display: block; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>IL ENGINE</h1>
+    <div class="sub">UM ESTADO · DOIS ALVOS · 100 BOLHAS</div>
+  </header>
+
+  <main>
+    <div class="moldura">
+      <canvas id="mundo" aria-label="Mundo de cem bolhas coloridas"></canvas>
+    </div>
+
+    <div class="hud">
+      <span><b id="total">100</b> bolhas · foco <b id="foco">0</b></span>
+      <span id="estado">ao vivo</span>
+    </div>
+
+    <div id="aviso">
+      Sessão encerrada no estado puro (Esc ou Close). Recarregue a página para
+      abrir o mesmo mundo de novo.
+    </div>
+
+    <div class="teclas">
+      <kbd>setas</kbd> ou <kbd>W A S D</kbd> movem a bolha em foco ·
+      <kbd>clique</kbd> seleciona · <kbd>espaço</kbd>/<kbd>tab</kbd> próxima ·
+      <kbd>Esc</kbd> encerra. A bolha em foco fica branca.
+    </div>
+
+    <div class="pad" aria-label="Controles de toque">
+      <button type="button" data-code="63234" aria-label="esquerda">←</button>
+      <button type="button" data-code="63232" aria-label="cima">↑</button>
+      <button type="button" data-code="63233" aria-label="baixo">↓</button>
+      <button type="button" data-code="63235" aria-label="direita">→</button>
+      <button type="button" data-code="32" aria-label="próxima" style="grid-column: span 4">próxima bolha</button>
+    </div>
+  </main>
+
+  <footer>
+    o estado, o passo e a descrição de Canvas são compilados de
+    <code>alvos/web.bend</code>; este HTML só obedece.
+  </footer>
+
+<script type="module">
+  import Engine from "./engine.js";
+
+  const canvas = document.getElementById("mundo");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const elTotal = document.getElementById("total");
+  const elFoco = document.getElementById("foco");
+  const elEstado = document.getElementById("estado");
+  const elAviso = document.getElementById("aviso");
+
+  let estado = Engine.iniciar();
+  const cores = new Map();
+
+  // A geometria interna vem da PRIMEIRA descrição do Bend. O JS não recalcula
+  // 1024 × 768 nem a célula de 16 px.
+  {
+    const d = Engine.descrever(estado);
+    canvas.width = d.largura;
+    canvas.height = d.altura;
+  }
+
+  function corCss(cor) {
+    let s = cores.get(cor);
+    if (s === undefined) {
+      s = "#" + (cor & 0xffffff).toString(16).padStart(6, "0");
+      cores.set(cor, s);
+    }
+    return s;
+  }
+
+  function pintar(d) {
+    ctx.fillStyle = corCss(d.fundo);
+    ctx.fillRect(0, 0, d.largura, d.altura);
+    for (let r = d.retangulos; r.$ === "Con"; r = r.tail) {
+      const t = r.head;
+      ctx.fillStyle = corCss(t.cor);
+      ctx.fillRect(t.x, t.y, t.l, t.a);
+    }
+  }
+
+  function mostrarHud(d) {
+    elTotal.textContent = String(d.total);
+    elFoco.textContent = String(d.foco);
+    const vivo = d.ativo;
+    elEstado.textContent = vivo ? "ao vivo" : "encerrada";
+    elEstado.classList.toggle("fim", !vivo);
+    elAviso.classList.toggle("visivel", !vivo);
+    canvas.style.cursor = vivo ? "crosshair" : "default";
+  }
+
+  function quadro() {
+    if (estado.ativo) {
+      const d = Engine.descrever(estado);
+      pintar(d);
+      mostrarHud(d);
+    } else {
+      // O último quadro pintado fica; só o HUD muda. Nada é pedido ao Bend.
+      elEstado.textContent = "encerrada";
+      elEstado.classList.add("fim");
+      elAviso.classList.add("visivel");
+    }
+    requestAnimationFrame(quadro);
+  }
+  requestAnimationFrame(quadro);
+
+  // Entrada: os mesmos códigos que a janela X11 entrega ao passo puro.
+  const TECLAS = {
+    ArrowUp: 63232, w: 63232, W: 63232,
+    ArrowDown: 63233, s: 63233, S: 63233,
+    ArrowLeft: 63234, a: 63234, A: 63234,
+    ArrowRight: 63235, d: 63235, D: 63235,
+    " ": 32, Tab: 9, Escape: 27,
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const code = TECLAS[e.key];
+    if (code === undefined) return;
+    e.preventDefault();
+    if (!estado.ativo) return;
+    estado = Engine.teclar(estado, code, true);
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!estado.ativo) return;
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) * canvas.width / r.width);
+    const y = Math.floor((e.clientY - r.top) * canvas.height / r.height);
+    if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) return;
+    if (e.button === 0) {
+      e.preventDefault();
+      estado = Engine.clicar(estado, x, y, e.button, true);
+    }
+  });
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  for (const b of document.querySelectorAll(".pad button")) {
+    b.addEventListener("click", () => {
+      if (!estado.ativo) return;
+      estado = Engine.teclar(estado, Number(b.dataset.code), true);
+    });
+  }
+
+  window.addEventListener("error", () => {
+    elEstado.textContent = "engine.js não carregou";
+    elEstado.classList.add("fim");
+  });
+</script>
+</body>
+</html>
