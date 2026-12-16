@@ -20,8 +20,9 @@ legível é a mesma que aparece abaixo e o JSON fica em
 
 - **passo puro**: 3000 quadros de 4 eventos (direita, esquerda, baixo, cima)
   no mundo de 100 bolhas, cronometrado com `IO.now` (ms monotônicos do Bend).
-- **imagem + nós**: 1000 construções da `Image` 1024 × 768, cada uma seguida
-  de `nos` (a contagem de nós da quadtree). O custo da travessia de `nos` é
+- **imagem + nós**: 1000 construções da `Image` 1024 × 768 pelo modo `imagem`
+  (`imagemFina`), cada uma seguida de `nos` (a contagem de nós da quadtree). O
+  custo da travessia de `nos` é
   medido à parte: 1000 travessias da mesma imagem custam 5–15 ms no total
   (≈ 0,01 ms por quadro), então o número de "imagem + nós" é praticamente o
   custo de construir a imagem.
@@ -117,6 +118,38 @@ O pico de RSS nativo **não** acompanhou a queda de nós: 14,59 MiB contra
 12,53 MiB da primeira amostra. A memória do processo não foi o gargalo e não
 foi otimizada nesta sessão.
 
+## Paralelismo: o que já está paralelo e a granularidade
+
+O render nativo usa chamadas paralelas do Bend; o runtime usa 4 threads por
+padrão (`IO.thread_count()` devolve 4). O passo, o clique e a montagem da
+lista de pinturas continuam sequenciais: eles custam ~0,02 ms, ~0 ms e
+~0,01–0,06 ms por quadro, e uma tarefa paralela para esse tamanho só criaria
+overhead. O preenchimento/cópia da janela X11 fica no runtime do Bend, fora
+do núcleo puro.
+
+O que mudou foi a **granularidade** do paralelismo no render:
+
+- `imagemFina` (o modo padrão de `imagem` até a medição do jogo): quatro
+  chamadas paralelas em cada nó `Qua`;
+- `imagemGrossa`: quatro chamadas paralelas só nos quadrantes da raiz; o resto
+  desce sequencial. Produz exatamente a mesma imagem (561 nós, assinatura
+  dourada `2460906087` nos testes).
+
+Em uma comparação intercalada à parte (duas execuções válidas de 300 quadros
+completos de janela sob Xvfb), com as próprias funções:
+
+| Modo | CPU por quadro | Parede por quadro |
+|---|---:|---:|
+| `imagemFina` | 10,2–10,6 ms | ~16,9 ms (vsync) |
+| `imagemGrossa` | 4,7–5,1 ms | ~16,9 ms (vsync) |
+
+Os dois bateram no vsync; a diferença apareceu no custo de CPU. Ou seja, o
+render já era paralelo, mas centenas de tarefas pequenas consumiam CPU sem
+traduzir o mesmo em parede. A medição do cenário maior do jogo — com as
+funções por pinturas, em `nucleo/imagem.bend` — é que decide se o modo padrão
+muda. Por isso `make bench` continua medindo o modo fino e o padrão não foi
+trocado.
+
 ## O que re-medir a cada mudança
 
 1. `make bench` depois de qualquer mudança em `nucleo/mundo.bend`,
@@ -132,5 +165,9 @@ foi otimizada nesta sessão.
    navegador (o número de processos e a versão do Firefox mudam o valor).
 5. Rode `BENCH_RUNS=5 make bench` quando a máquina estiver ruidosa; o mínimo
    de 3 é o padrão do portão de desempenho.
+6. Na medição do cenário maior do jogo, compare `imagemFinaDePinturas` e
+   `imagemGrossaDePinturas` com o mesmo estado, conferindo a igualdade da
+   descrição/imagem antes de comparar tempos. O resultado do jogo informa a
+   decisão de padrão da engine.
 
 <!-- medicao:fim -->

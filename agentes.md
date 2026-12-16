@@ -111,6 +111,13 @@ Bend e obedece à descrição de Canvas que o Bend devolve. Texto, layout e
 rolagem da página são do navegador. Nenhuma regra do mundo é reimplementada em
 JavaScript.
 
+O projeto do jogo, quando existir, é um **repositório separado** que importa a
+engine. A engine não importa o jogo nem conhece tipos do domínio; o jogo não
+copia renderização, loop ou casca da engine. A proposta de divisão e o
+protocolo de pedidos estão em
+[`docs/FRONTEIRA-ENGINE-JOGO.md`](docs/FRONTEIRA-ENGINE-JOGO.md), e
+mudanças de interface entram em [`CHANGES.md`](CHANGES.md).
+
 ---
 
 ## 4. O portão

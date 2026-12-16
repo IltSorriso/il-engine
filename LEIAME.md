@@ -41,6 +41,10 @@ nativa e a descrição de Canvas partem da mesma lista de pinturas.
 - [`docs/BEND-NA-PRATICA.md`](docs/BEND-NA-PRATICA.md) — os idiomas do Bend e
   as armadilhas que custaram tempo.
 - [`docs/DESEMPENHO.md`](docs/DESEMPENHO.md) — orçamento, método e medições.
+- [`docs/FRONTEIRA-ENGINE-JOGO.md`](docs/FRONTEIRA-ENGINE-JOGO.md) — o que é
+  da engine, o que é do jogo e como as duas camadas se falam.
+- [`CHANGES.md`](CHANGES.md) — mudanças de interface que o projeto do jogo
+  precisa conhecer.
 - [`tools/mutantes.sh`](tools/mutantes.sh) — cada lei tem um mutante.
 - [`LICENSE`](LICENSE) — AGPL-3.0. [`TERCEIROS.md`](TERCEIROS.md) — origem e
   licença de tudo que não é nosso. O runtime do Bend emitido em
@@ -97,6 +101,13 @@ O mundo de teste começa com **100 bolhas** coloridas em uma grade de
 32 px, 32 × 24 células, sobre 1024 × 768 px. Cada bolha ocupa um bloco 2×2
 exclusivo (192 blocos possíveis), com 1 ou 2 células de lado, de modo que as
 100 nascem visíveis e sem sobreposição.
+
+Para quem vai construir o jogo, a engine já exporta renderização a partir de
+uma lista de `Pintura` (`imagemFinaDePinturas`, `imagemGrossaDePinturas`,
+`descreverDePinturas`), além dos modos `imagemFina`/`imagemGrossa` sobre o
+mundo de demonstração. O game é um projeto separado que importa este
+repositório; a fronteira e o protocolo de pedidos estão em
+[`docs/FRONTEIRA-ENGINE-JOGO.md`](docs/FRONTEIRA-ENGINE-JOGO.md).
 
 ## Queda para o WebView
 
