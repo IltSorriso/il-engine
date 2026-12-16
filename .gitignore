@@ -1,0 +1,20 @@
+# Artefatos do Bend e de build
+*.olean
+*.gpu
+build/
+out/
+
+# C garado pelo Bend. Efeito C escrito à mão é exceção declarada:
+# o glob abaixo engole arquivos manuais; por isso a negação vem logo depois.
+*.c
+!nucleo/effs/*.c
+
+# Recibos e medições locais
+recibo-*.txt
+bench-*.json
+
+# Editores
+\#*\#
+.\#*
+*~
+*.swp
