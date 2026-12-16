@@ -27,9 +27,10 @@ def passoLinha(b: Bool, ...) -> Linhas:
     case True{}: ...
 ```
 
-Na engine: `Mundo.deveSair(events)` devolve `Bool`; o `tick` não faz
-`match Mundo.deveSair(events):`. Ele chama `tickCom(deveSair, events, m)`, que
-recebe o booleano já calculado como parâmetro.
+Na engine: o `tick` nativo não faz `match` no resultado de `M.passo`; ele
+entrega o resultado a `tickCom`, que casa no campo `ativo` de um **parâmetro**.
+No núcleo, `comandoTecla(down, code)` casa em `down` e depois em `code`, ambos
+parâmetros.
 
 ---
 
@@ -96,6 +97,13 @@ Note: +xs can be used many times, so its type must be Data.
 **Regra prática:** marque `+` só onde o valor é usado duas vezes, e use
 `List<&2, T>` nesses casos.
 
+O `passo` da engine recebe `List<&2, Event>`, não `List<Event>`. A janela
+entrega uma lista afim por quadro; `eventosDados` a converte numa lista cujos
+elementos podem ser reusados. O motivo aparece na prova de `passo_conserva`:
+a indução precisa do evento da cabeça tanto para produzir o próximo estado
+quanto para usar a hipótese de que **um** evento conserva o total. No laço
+não há parse nem cópia das bolhas: só a lista curta de eventos daquele quadro.
+
 ---
 
 ## 5. O `+` vai no **pattern**, não no parâmetro
@@ -122,6 +130,49 @@ case Con{h, t}:
 - Um `def` só chama o que está **acima** dele. Laços exigem os `passo`
   declarados antes.
 
+### 6.1 O argumento que diminui precisa vir antes
+
+O checador lê os argumentos da chamada recursiva da esquerda para a direita:
+os anteriores ao que diminui têm de ficar **iguais**. Por isso:
+
+```python
+def passo(m: Mundo, eventos: List<Event>) ...   # ERRO se chama passo(passoEvento(m, e), rest)
+```
+
+**Idioma:** o laço interno recebe a lista primeiro
+(`passoEventos(eventos, m)`) e o `passo` público vira uma casca de uma linha.
+O mesmo vale para `acharFoco`: `bs` é o primeiro parâmetro.
+
+### 6.2 Campo não se acessa com ponto
+
+```python
+U32.is_eq(h.id, foco)     # ERRO: expected a defined name, observed h.id
+```
+
+**Idioma:** desestruture o registro antes. Se o valor veio de uma chamada e
+precisa de `match`, passe-o como **parâmetro** de um helper (é o que
+`tickCom`, `xPrimeira` e `pintura` fazem).
+
+```python
+def Bolha.moverSe(+foco: U32, +cmd: Comando, +b: Bolha) -> Bolha:
+  match b:
+    case Bolha{id, x, y, l, a, cor}:
+      escolherBolha(U32.is_eq(id, foco), cmd, Bolha{id, x, y, l, a, cor})
+```
+
+### 6.3 A ordem dos `match` segue a ordem dos parâmetros
+
+Erro real da engine:
+
+```
+- message : 'cmd' can't be matched in this position (it is matched after a
+            local statement or after a match on a later binder ...)
+```
+
+`Bolha.mover(cmd, b)` desestruturava `b` (segundo parâmetro) e só então casava
+`cmd` (primeiro). **Idioma:** case primeiro o parâmetro que vem antes, ou
+separe em helpers (`Bolha.subir(b)`, `Bolha.descer(b)`, ...).
+
 ---
 
 ## 7. `do`-block e afinidade
@@ -132,8 +183,8 @@ do IO<Unit>:
   IO.print(texto ++ texto)   # e string é afim: não pode reusar
 ```
 
-**Idioma:** `texto : String = ...` para o tipo; e, para reutilizar, use uma
-**definição de topo** (livre para reusar) em vez de `let`.
+**Idioma:** `texto : String = ...` para o tipo; para reutilizar, `+texto : String = ...`
+(o valor precisa ser `Data`), e nas chamadas com efeito `x : T <- acao`.
 
 ---
 
@@ -163,21 +214,25 @@ pequenas.
 
 ## 10. Como testar em Bend
 
-Não há framework. O que funciona:
+Não há framework. O que funciona no projeto é uma checagem que falha cedo:
 
 ```python
-def veredito(b: Bool) -> String:
-  match b:
-    case True{}:  "ok   "
-    case False{}: "FALHA"
+def confereOk(ok: Bool, +nome: String, +obtido: String, +esperado: String) -> IO(Unit):
+  match ok:
+    case True{}:
+      IO.print("ok    " ++ nome ++ " = " ++ obtido)
+    case False{}:
+      IO.die(Unit, 1, "FALHA " ++ nome ++ ": esperado " ++ esperado ++ ", obtido " ++ obtido)
 
-def confere(nome: String, +obtido: String, esperado: String) -> IO(Unit):
+def confereTexto(+nome: String, +obtido: String, +esperado: String) -> IO(Unit):
   do IO<Unit>:
-    IO.print(veredito(String.eq(obtido, esperado)) ++ " " ++ nome ++ " = " ++ obtido)
+    confereOk(String.eq(obtido, esperado), nome, obtido, esperado)
 ```
 
-Cada caso vira uma linha; erro aparece com nome e valor. É primitivo, mas é o
-que a linguagem oferece — e obriga o teste a ser **legível**, que é o ponto.
+Cada caso vira uma linha; o primeiro erro tem nome, esperado e obtido, e
+encerra o processo com código 1 — então `make testar` não passa por cima de um
+teste vermelho. É primitivo, mas é o que a linguagem oferece — e obriga o teste
+a ser **legível**, que é o ponto.
 
 ```bash
 bend tests/mundo.bend
@@ -198,11 +253,13 @@ Fatos verificados no Bend 2.0.40 desta máquina:
 - `bend web/index.html -o out/web` usa o empacotador oficial (Bun embutido no
   compilador) e aceita `import ... from "../alvos/web.bend"` na página.
 
-A engine usa a primeira forma: o núcleo e o alvo web compilam para `.mjs`; a
-casca HTML importa o módulo gerado. O arquivo de saída é copiado para
-`engine.js` na distribuição web porque navegadores importam módulos pela
-extensão do `.js` — o conteúdo é o módulo gerado pelo Bend, não a saída de
-programa Node.
+Para o alvo web a engine usa a forma `.mjs`: `alvos/web.bend` (que importa o
+núcleo) compila para um módulo ES; a casca HTML importa o módulo gerado. `tools/web/gerar.sh` compila para
+`build/web/engine.mjs`, acrescenta um cabeçalho de duas linhas com origem e
+licença, e copia o resultado para `web/engine.js` — importável pela extensão `.js`
+que o navegador espera, não a saída de programa Node. O repositório versiona
+esse artefato para o clone limpo abrir a página sem passo de build;
+`make web` o regenera.
 
 O `Window` do Bend **não existe no alvo JS**: `Window.open` devolve
 `Fail{"no display"}` e `Window.frame` é identidade. Por isso o WebView tem

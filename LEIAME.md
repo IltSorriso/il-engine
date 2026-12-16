@@ -23,6 +23,16 @@ estado ──passo(estado, eventos)──▶ estado'
 
 `passo` e `render` são puros. Só a janela/navegador e os eventos são impuros.
 
+## Duas caras, um estado
+
+![Janela nativa X11 da Il Engine, 1024×768, 100 bolhas em blocos 2×2](docs/imagens/nativo.png)
+
+![Alvo WebView em Canvas, com HUD em DOM, desenhando o mesmo estado](docs/imagens/webview.png)
+
+As duas capturas foram feitas do mesmo mundo inicial, no mesmo commit: a
+primeira pela janela X11 (Xvfb); a segunda pelo Firefox headless. A quadtree
+nativa e a descrição de Canvas partem da mesma lista de pinturas.
+
 ## A casa
 
 - [`agentes.md`](agentes.md) — contrato canônico de boas práticas (o
@@ -33,7 +43,9 @@ estado ──passo(estado, eventos)──▶ estado'
 - [`docs/DESEMPENHO.md`](docs/DESEMPENHO.md) — orçamento, método e medições.
 - [`tools/mutantes.sh`](tools/mutantes.sh) — cada lei tem um mutante.
 - [`LICENSE`](LICENSE) — AGPL-3.0. [`TERCEIROS.md`](TERCEIROS.md) — origem e
-  licença de tudo que não é nosso.
+  licença de tudo que não é nosso. O runtime do Bend emitido em
+  `web/engine.js` é Apache-2.0; o texto está em
+  [`LICENSES/Bend-Apache-2.0.txt`](LICENSES/Bend-Apache-2.0.txt).
 
 ## Construir e usar
 
@@ -63,6 +75,15 @@ python3 -m http.server -d out/web 8000
 # abra http://127.0.0.1:8000/
 ```
 
+O `web/engine.js` versionado é o módulo gerado; `make web` o regenera a partir
+de `alvos/web.bend` e monta `out/web/`. Também é possível servir `web/`
+diretamente.
+
+O `make bench` precisa de `Xvfb` e `firefox` no `PATH`; ele compila os dois
+alvos, roda o mínimo de 3 execuções e grava `build/bench/resultado.json`.
+Números, método e o histórico da otimização de célula estão em
+[`docs/DESEMPENHO.md`](docs/DESEMPENHO.md).
+
 ## Controles
 
 | Gesto | Efeito |
@@ -73,7 +94,9 @@ python3 -m http.server -d out/web 8000
 | Esc ou fechar a janela | sai |
 
 O mundo de teste começa com **100 bolhas** coloridas em uma grade de
-16 px, 64 × 48 células, sobre 1024 × 768 px.
+32 px, 32 × 24 células, sobre 1024 × 768 px. Cada bolha ocupa um bloco 2×2
+exclusivo (192 blocos possíveis), com 1 ou 2 células de lado, de modo que as
+100 nascem visíveis e sem sobreposição.
 
 ## Queda para o WebView
 
@@ -94,6 +117,11 @@ O caminho oficial alternativo é `bend web/index.html -o out/web`, que aceita
 `import ... from "../alvos/web.bend"` e empacota tudo para o navegador. O
 `bend x.bend -o x.html` **não** existe: gera um binário ELF.
 
+Para WebView Android, sirva `out/web/` por `WebViewAssetLoader` (ou equivalente)
+com MIME de JavaScript para os `.js`: módulos ES não carregam de `file://` no
+WebView. O APK/Activity não faz parte desta primeira sessão, por decisão de
+escopo.
+
 ## Escopo desta sessão
 
 Entregue: passo puro, mundo de 100 bolhas, alvo nativo X11, alvo WebView
@@ -104,7 +132,25 @@ Fora: jogo, rede, física, prova de renderização/pixels, backend Android nativ
 (JNI/EGL), fonte bitmap no nativo. Texto no nativo fica adiado até uma decisão
 de fonte; no WebView já é do navegador.
 
+## Limites conhecidos da primeira sessão
+
+- O carregador de **texto canônico** e o endereçamento **BLAKE3** ainda não
+  existem: nesta sessão o mundo nasce das definições Bend compiladas. O texto
+  `chave: valor` e o endereço `blake3:<64 hex>` continuam sendo o contrato de
+  armazenamento/transporte; o parse para estrutura entra quando houver
+  depósito/carga. O laço já não parseia texto.
+- Não há APK nem Activity Android: o alvo WebView é a página + módulo gerado.
+  Ela precisa ser servida com MIME correto (ver a nota acima).
+- O foco é mostrado pela cor da bolha; depois que o usuário move bolhas umas
+  sobre as outras, a ordem de camada é a da lista (a última fica por cima). O
+  mundo inicial não tem sobreposição.
+- Não foi introduzido módulo `@unsafe`: o paralelismo usado é o das chamadas
+  paralelas puras dos quatro quadrantes da quadtree. `Array.fork`/`IO.fork`
+  não foram adotados nem medidos nesta sessão.
+
 ## Licença
 
 AGPL-3.0. Veja [`LICENSE`](LICENSE). Código de terceiros e ferramentas:
-[`TERCEIROS.md`](TERCEIROS.md).
+[`TERCEIROS.md`](TERCEIROS.md). O único artefato de terceiros versionado é o
+runtime do Bend dentro de `web/engine.js` (Apache-2.0, com licença em
+`LICENSES/`).

@@ -143,6 +143,10 @@ git archive HEAD | tar -x -C /caminho/temporario
 `git add -A` esconde arquivo ignorado; só o arquivo extraído do commit mostra o
 que realmente foi versionado.
 
+`make bench` é fora do portão: precisa de `Xvfb`, `firefox` e `python3`, e
+serve para comparar antes/depois. Número de benchmark não substitui prova; os
+dois convivem em `docs/DESEMPENHO.md`.
+
 ---
 
 ## 5. Versionamento
@@ -213,9 +217,11 @@ redigir licença, nunca parafrasear termo legal.
 | O carregamento compila texto em estrutura; **o laço não parseia texto** | parse por quadro é caro e desnecessário |
 | Estado, passo, imagem e descrição são **puros** | testáveis sem janela; só janela e eventos são impuros |
 | `Image = Pix{cor} | Qua{tl,tr,bl,br}` | quadtree de pixels; **não tem fonte**, texto nativo está adiado |
+| Célula nativa de 32 px, grade 32 × 24 | 100 bolhas em blocos 2×2 exclusivos; o render para em regiões uniformes (561 nós no mundo inicial) |
 | O alvo WebView usa `<canvas>` + DOM | texto, layout e rolagem são grátis; JS não decide regra |
 | `bend x.bend -o x.js` é programa **Node/Bun**, não página | o módulo para navegador é `-o x.mjs` ou o bundle de `bend index.html -o dist` |
-| Orçamento nativo: **16 ms/quadro a 1024×768** | máquina de 4 núcleos sem GPU; medir antes de otimizar |
+| O módulo de navegador versionado é `web/engine.js` | gerado de `alvos/web.bend`; runtime do Bend é Apache-2.0, ver `TERCEIROS.md` |
+| Orçamento nativo: **16 ms/quadro a 1024×768** | máquina de 4 threads lógicos sem GPU; medir antes de otimizar |
 | Compilar importando 15 mil linhas custa 32–47 s | mantenha o projeto leve e importe só o necessário |
 | Teste é `(estado, eventos) → estado` | imagem dourada só no nativo, quando precisar |
 
